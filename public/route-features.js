@@ -2,9 +2,9 @@ import './backend-sync-guard.js?v=20260821-1422';
 import './mixed-separation.js?v=20260821-1434';
 import './commitment-summary.js?v=20260803-0959';
 import './search-caret-fix.js?v=20260806-1102';
-import './direct-paint-delivery.js?v=20260803-1648';
+import './direct-paint-delivery.js?v=20261207-logistica';
 import './bulk-paint-destination-visibility.js?v=20260805-1115';
-import './acompanhamento-detail.js?v=20261023-filtros-etapas2';
+import './acompanhamento-detail.js?v=20261207-logistica';
 import './tracking-item-counts.js?v=20261023-filtros-etapas2';
 import './tracking-available-summary.js?v=20261023-filtros-etapas2';
 import './tracking-card-stock-count.js?v=20260803-1633';
@@ -16,11 +16,11 @@ import './tracking-category-filter.js?v=20260804-1901';
 import './tracking-available-name.js?v=20260803-2208';
 import './materials-origin-status.js?v=20260803-1943';
 import './purchase-needs-action-filter.js?v=20260803-1958';
-import './global-receiving.js?v=20260803-2013';
+import './global-receiving.js?v=20261207-logistica';
 import './receiving-local-search.js?v=20260806-1200';
 import './global-receiving-color.js?v=20260803-2030';
 import './user-role-permissions.js?v=20260803-2149';
-import './calendar.js?v=20261023-cliente-entregas1';
+import './calendar.js?v=20261207-logistica';
 import './calendar-focus-fix.js?v=20260803-1951';
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -141,7 +141,7 @@ async function loadRouteFeature() {
     if (!loaded.compras) {
       loaded.compras = true;
       try {
-        await import('./bulk-purchase.js?v=20261023-fix2');
+        await import('./bulk-purchase.js?v=20261207-logistica');
       } catch (error) {
         loaded.compras = false;
         console.error('Falha ao carregar compra em lote:', error);

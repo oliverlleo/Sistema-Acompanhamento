@@ -1,3 +1,4 @@
+import { logisticsInfo, logisticsLabel, logisticsToday, deadlinePatch, logisticsPatch, canLogistics } from './receiving-logistics.js?v=20261207-1';
 import { getApps, getApp, initializeApp } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-app.js';
 import { getDatabase, ref, get } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-database.js';
 import {
@@ -167,8 +168,9 @@ function stageData(items) {
       } else {
         data.missingPurchaseItems += 1;
       }
-      if (material.deliveryEta && (!data.nearestDeliveryEta || material.deliveryEta < data.nearestDeliveryEta)) {
-        data.nearestDeliveryEta = material.deliveryEta;
+      const eta = logisticsInfo(material).date;
+      if (eta && (!data.nearestDeliveryEta || eta < data.nearestDeliveryEta)) {
+        data.nearestDeliveryEta = eta;
       }
     }
 
@@ -306,14 +308,14 @@ function purchaseRows(items) {
     .map(material => {
       const alloc = allocation(material);
       const committed = purchaseCommitted(material);
-      const overdue = committed && quantityNumber(material, material.qtyReceived) < alloc.purchaseQty && isPast(material.deliveryEta);
+      const overdue = committed && quantityNumber(material, material.qtyReceived) < alloc.purchaseQty && logisticsInfo(material).overdue;
       const search = normalize([material.code, material.description, material.category, material.supplier, material.orderNumber, material.deliveryEta].filter(Boolean).join(' '));
       return `<tr data-tracking-row data-search="${escapeHtml(search)}">
         <td>${materialCell(material)}</td><td>${escapeHtml(material.category || 'Sem categoria')}</td>
         <td class="trk-qty">${formatQty(quantityNumber(alloc, alloc.purchaseQty))} ${escapeHtml(material.unit || 'un')}</td>
         <td>${committed ? statusPill('Compra registrada', overdue ? 'danger' : 'ok') : statusPill('Falta comprar', 'warn')}</td>
         <td>${escapeHtml(material.supplier || '—')}<span class="trk-sub">${escapeHtml(material.orderNumber || '')}</span></td>
-        <td>${formatDate(material.purchaseDate)}</td><td>${dateWithAlert(material.deliveryEta, overdue)}</td>
+        <td>${formatDate(material.purchaseDate)}</td><td>${dateWithAlert(logisticsInfo(material).date, overdue)}${committed ? `<span class="trk-sub">${quantityNumber(material,material.qtyReceived)>=alloc.purchaseQty?'Recebido':logisticsLabel(logisticsInfo(material).status)}</span><button type="button" class="btn btn-ghost btn-sm" data-logistics-open="${escapeHtml(material.projectId||'')}:${escapeHtml(material.id||'')}">Histórico / prazo</button>` : ''}</td>
       </tr>`;
     }).join('');
 }

@@ -1,3 +1,4 @@
+import { logisticsInfo, logisticsLabel, logisticsToday, deadlinePatch, logisticsPatch, canLogistics } from './receiving-logistics.js?v=20261207-1';
 import { quantityNumber } from './material-flow.js?v=20260803-1648';
 import { getApps, getApp, initializeApp } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-app.js';
 import { getAuth } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js';
@@ -92,7 +93,7 @@ function deriveStatus(material) {
   if (available > 0) return 'recebido_parcial';
   if (material.source === 'estoque') return 'pronto_separar';
   if (!material.purchaseDate && !material.orderNumber) return 'comprar';
-  return isPast(material.deliveryEta) ? 'compra_atrasada' : 'aguardando_entrega';
+  return logisticsInfo(material).overdue ? 'compra_atrasada' : 'aguardando_entrega';
 }
 
 function toast(message, type = 'success') {

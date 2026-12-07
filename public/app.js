@@ -1,3 +1,4 @@
+import { logisticsInfo, logisticsLabel, logisticsToday, deadlinePatch, logisticsPatch, canLogistics } from './receiving-logistics.js?v=20261207-1';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-app.js';
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword,
@@ -28,7 +29,7 @@ const db = getDatabase(app);
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const now = () => Date.now();
-const todayISO = () => new Date().toISOString().slice(0, 10);
+const todayISO = () => logisticsToday();
 const num = (value) => {
   if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
   if (value === null || value === undefined || value === '') return 0;
@@ -250,7 +251,7 @@ function deriveMaterialStatus(material) {
   if (unallocatedQty > 0) return 'comprar';
   if (purchaseQty > 0) {
     if (!materialPurchaseCommitted(material)) return 'comprar';
-    if (received < purchaseQty) return isPast(material.deliveryEta) ? 'compra_atrasada' : 'aguardando_entrega';
+    if (received < purchaseQty) return logisticsInfo(material).overdue ? 'compra_atrasada' : 'aguardando_entrega';
   }
   if (stockQty > 0) return material.paintingRequired ? 'aguarda_pintura' : 'pronto_separar';
   return 'comprar';
@@ -664,7 +665,7 @@ async function recalculateProjectSummary(projectId) {
     if (allocation.unallocatedQty > 0) summary.definirOrigem += 1;
     else if (materialPurchaseNeedsAction(item)) summary.comprar += 1;
     if (allocation.purchaseQty > 0 && materialPurchaseCommitted(item) && received < allocation.purchaseQty) {
-      if (isPast(item.deliveryEta)) summary.comprasAtrasadas += 1;
+      if (logisticsInfo(item).overdue) summary.comprasAtrasadas += 1;
       else summary.aguardandoEntrega += 1;
     }
     if (item.paintingRequired && !['separado', 'enviado_parcial', 'enviado_obra'].includes(status)) {
@@ -980,7 +981,7 @@ function purchaseSortValue(material, key) {
     case 'origem': return allocation.source === 'misto' ? 'Compra + estoque' : allocation.source === 'compra' ? 'Compra' : allocation.source === 'estoque' ? 'Estoque' : 'Definir depois';
     case 'quantidade': return allocation.purchaseQty;
     case 'etapa': return statusMeta(material.status || deriveMaterialStatus(material)).label;
-    case 'previsao': return material.deliveryEta || '';
+    case 'previsao': return logisticsInfo(material).date || '';
     case 'proxima': return 'Registrar compra';
     case 'acoes': return 'Editar';
     default: return '';
@@ -1113,7 +1114,10 @@ function materialRow(material) {
   }
 
   const pct = requiredQty ? clamp(Math.round((currentQty / requiredQty) * 100), 0, 100) : 0;
-  const eta = ['em_pintura', 'pintura_atrasada'].includes(status) ? material.paintingEta : material.deliveryEta;
+  const logistics = logisticsInfo(material);
+  const pendingPurchase = allocation.purchaseQty > received && materialPurchaseCommitted(material);
+  const paintingStage = ['em_pintura', 'pintura_atrasada'].includes(status);
+  const eta = paintingStage ? material.paintingEta : pendingPurchase ? logistics.date : material.deliveryEta;
   const sourceLabel = allocation.source === 'misto' ? 'Compra + estoque'
     : allocation.source === 'estoque' ? 'Estoque'
     : allocation.source === 'compra' ? 'Compra'
@@ -1140,8 +1144,8 @@ function materialRow(material) {
     <td><span class="status-pill status-${sourceTone}">${sourceLabel}</span>${allocationNote ? `<span class="cell-sub">${escapeHtml(allocationNote)}</span>` : ''}${material.paintingRequired ? '<span class="cell-sub">com pintura</span>' : ''}</td>
     <td class="qty-cell"><strong>${fmtQty(currentQty)} / ${fmtQty(requiredQty)} ${escapeHtml(material.unit || 'un')}</strong><div class="qty-track"><span style="width:${pct}%"></span></div>${quantityNote ? `<span class="cell-sub">${escapeHtml(quantityNote)}</span>` : ''}</td>
     <td>${statusPill(status)}</td>
-    <td class="nowrap">${fmtDate(eta)}${eta && isPast(eta) && !['enviado_obra', 'separado'].includes(status) ? '<span class="cell-sub" style="color:var(--danger)">prazo vencido</span>' : ''}</td>
-    <td><button class="btn ${action === 'view' ? 'btn-ghost' : 'btn-secondary'} btn-sm" data-quick-action="${action}" data-project-id="${escapeHtml(material.projectId || state.currentProjectId)}" data-material-id="${escapeHtml(material.id)}">${escapeHtml(actionLabel)}</button></td>
+    <td class="nowrap">${fmtDate(eta)}${(paintingStage ? eta && isPast(eta) : pendingPurchase && logistics.overdue) ? '<span class="cell-sub" style="color:var(--danger)">prazo vencido</span>' : ''}${pendingPurchase && !paintingStage ? `<span class="cell-sub">${logisticsLabel(logistics.status)}</span>` : ''}${logistics.original && logistics.original !== material.deliveryEta ? `<span class="cell-sub">Original: ${fmtDate(logistics.original)}</span>` : ''}</td>
+    <td><button class="btn ${action === 'view' ? 'btn-ghost' : 'btn-secondary'} btn-sm" data-quick-action="${action}" data-project-id="${escapeHtml(material.projectId || state.currentProjectId)}" data-material-id="${escapeHtml(material.id)}">${escapeHtml(actionLabel)}</button>${pendingPurchase || material.deliveryEtaHistory ? `<button type="button" class="btn btn-ghost btn-sm" data-logistics-open="${escapeHtml(material.projectId || state.currentProjectId)}:${escapeHtml(material.id)}">${pendingPurchase ? 'Prazo / logística' : 'Histórico de prazos'}</button>` : ''}</td>
     <td><div class="cell-actions"><button class="btn btn-ghost btn-sm" data-edit-material="${escapeHtml(material.id)}" data-project-id="${escapeHtml(material.projectId || state.currentProjectId)}">Editar</button>${isManager() ? `<button class="btn btn-danger btn-sm" data-delete-material="${escapeHtml(material.id)}" data-project-id="${escapeHtml(material.projectId || state.currentProjectId)}">×</button>` : ''}</div></td>
   </tr>`;
 }
@@ -1314,8 +1318,12 @@ function openMaterialModal(materialId = '', projectId = state.currentProjectId) 
       return;
     }
     const id = materialId || push(ref(db, `materials/${projectId}`)).key;
+    if (entries.deliveryEta !== undefined && entries.deliveryEta !== (material.deliveryEta || '') && !['gerente','compras'].includes(state.profile?.role)) { setBusy(button,false); toast('Somente Compras e Gerente podem alterar o prazo do fornecedor.','error'); return; }
+    const latestMaterial = materialId ? (await get(ref(db, `materials/${projectId}/${id}`))).val() : material;
+    if (materialId && !latestMaterial) { setBusy(button,false); toast('Material não encontrado.','error'); return; }
+    const deadline = entries.deliveryEta !== undefined ? deadlinePatch(latestMaterial || material, entries.deliveryEta, state.user.uid, push(ref(db, `materials/${projectId}/${id}/deliveryEtaHistory`)).key) : {};
     const payload = {
-      ...material, ...entries, id, projectId,
+      ...material, ...latestMaterial, ...entries, ...deadline, id, projectId,
       createdAt: material.createdAt || now(), createdBy: material.createdBy || state.user.uid,
       updatedAt: now(), updatedBy: state.user.uid
     };
@@ -1445,6 +1453,12 @@ function openQuickActionModal(material, action, projectId = state.currentProject
         toast(`A quantidade informada não pode ser maior que a ${labels[field]} (${fmtQty(limit)} ${material.unit || 'un'}).`, 'error');
         return;
       }
+    }
+    if (action === 'purchase') {
+      if (!['gerente','compras'].includes(state.profile?.role)) { setBusy(button,false); toast('Somente Compras e Gerente podem registrar o prazo.','error'); return; }
+      const latest = (await get(ref(db, `materials/${projectId}/${material.id}`))).val();
+      if (!latest) { setBusy(button,false); toast('Material não encontrado.','error'); return; }
+      Object.assign(data, deadlinePatch(latest, data.deliveryEta, state.user.uid, push(ref(db, `materials/${projectId}/${material.id}/deliveryEtaHistory`)).key));
     }
     const payload = { ...material, ...data, updatedAt: now(), updatedBy: state.user.uid };
     payload.status = deriveMaterialStatus(payload);

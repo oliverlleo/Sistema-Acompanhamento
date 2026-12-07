@@ -1,3 +1,4 @@
+import { logisticsInfo, logisticsLabel, logisticsToday, deadlinePatch, logisticsPatch, canLogistics } from './receiving-logistics.js?v=20261207-1';
 import { quantityNumber } from './material-flow.js?v=20260803-1648';
 import { getApps, getApp, initializeApp } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-app.js';
 import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js';
@@ -117,7 +118,7 @@ function deriveLegacyStatus(material = {}) {
   if (available > 0) return material.paintingRequired ? 'aguarda_pintura' : 'recebido_parcial';
   if (alloc.purchaseQty > 0) {
     if (!material.purchaseDate && !material.orderNumber) return 'comprar';
-    return isPast(material.deliveryEta) ? 'compra_atrasada' : 'aguardando_entrega';
+    return logisticsInfo(material).overdue ? 'compra_atrasada' : 'aguardando_entrega';
   }
   if (alloc.stockQty > 0) return material.paintingRequired ? 'aguarda_pintura' : 'pronto_separar';
   return 'comprar';

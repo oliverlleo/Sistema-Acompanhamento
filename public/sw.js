@@ -1,4 +1,4 @@
-const CACHE_NAME = 'obraflow-shell-v20260825-0733';
+const CACHE_NAME = 'obraflow-shell-v20261207-logistica';
 const APP_SHELL = [
   './',
   './index.html',
@@ -17,6 +17,7 @@ const APP_SHELL = [
   './backend-sync-guard.js',
   './mixed-separation.js',
   './material-flow.js',
+  './receiving-logistics.js',
   './bulk-paint-destination-visibility.js',
   './receiving-local-search.js',
   './tracking-category-filter.js',
