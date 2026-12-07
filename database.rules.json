@@ -18,7 +18,18 @@
       "$projectId": {
         "$materialId": {
           ".write": "auth != null && root.child('users').child(auth.uid).child('active').val() === true && root.child('users').child(auth.uid).child('role').val() !== 'supervisor' && (newData.exists() || root.child('users').child(auth.uid).child('role').val() === 'gerente')",
-          ".validate": "!newData.exists() || (newData.child('id').val() === $materialId && newData.child('projectId').val() === $projectId && newData.hasChildren(['description', 'qtyRequired', 'unit', 'source', 'status']))"
+          ".validate": "!newData.exists() || (newData.child('id').val() === $materialId && newData.child('projectId').val() === $projectId && newData.hasChildren(['description', 'qtyRequired', 'unit', 'source', 'status']))",
+          "originalDeliveryEta": {
+            ".validate": "newData.isString() && (!data.exists() || data.val() === newData.val() || data.val() === '')"
+          },
+          "deliveryLogisticsStatus": {
+            ".validate": "newData.val() === 'entrega' || newData.val() === 'coleta' || newData.val() === 'transporte'"
+          },
+          "deliveryEtaHistory": {
+            "$eventId": {
+              ".validate": "newData.hasChildren(['type','previousDate','newDate','reason','createdAt','userId','missed']) && newData.child('createdAt').isNumber() && newData.child('missed').isBoolean() && ((!data.exists() && newData.child('userId').val() === auth.uid) || (data.exists() && newData.val() === data.val()))"
+            }
+          }
         }
       }
     },

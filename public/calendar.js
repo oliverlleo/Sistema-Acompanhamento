@@ -1,3 +1,4 @@
+import { logisticsInfo, logisticsLabel, logisticsToday, deadlinePatch, logisticsPatch, canLogistics } from './receiving-logistics.js?v=20261207-1';
 import { getApps, getApp, initializeApp } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-app.js';
 import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js';
 import { getDatabase, ref, onValue } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-database.js';
@@ -117,7 +118,7 @@ function deliveryStatus(date) {
 
 function statusLabel(status) {
   return ({
-    atrasado: 'Atrasado',
+    atrasado: 'Atrasado', coleta:'Coleta', transporte:'Em transporte', reprogramado:'Reprogramado',
     hoje: 'Entrega hoje',
     proximo: 'Programado',
     'sem-data': 'Sem data'
@@ -185,9 +186,8 @@ function buildEvents() {
       if (!(pending > 0)) return;
       if (!purchaseCommitted(material)) return;
 
-      const date = /^\d{4}-\d{2}-\d{2}$/.test(String(material.deliveryEta || ''))
-        ? String(material.deliveryEta)
-        : '';
+      const logistics=logisticsInfo(material);
+      const date=logistics.date;
       const supplier = String(material.supplier || '').trim() || 'Fornecedor não informado';
       const orderNumber = String(material.orderNumber || '').trim();
       const description = String(material.description || '').trim() || 'Material sem descrição';
@@ -205,7 +205,8 @@ function buildEvents() {
         supplier,
         orderNumber,
         date,
-        status: deliveryStatus(date),
+        status: logistics.overdue?'atrasado':logistics.mode==='coleta'?'coleta':logistics.mode==='transporte'?'transporte':logistics.status==='reprogramado'?'reprogramado':deliveryStatus(date),
+        logistics,
         description,
         code: material.code || '',
         category: material.category || 'Sem categoria',
@@ -252,7 +253,7 @@ function groupEvents(events) {
   const groups = new Map();
 
   events.forEach(event => {
-    const key = [event.date || 'sem-data', event.projectId, event.supplier, event.orderNumber || 'sem-pedido'].join('|');
+    const key = [event.date || 'sem-data', event.projectId, event.supplier, event.orderNumber || 'sem-pedido',event.status,event.logistics?.mode].join('|');
     const current = groups.get(key) || {
       key,
       date: event.date,
@@ -262,7 +263,7 @@ function groupEvents(events) {
       projectClient: event.projectClient,
       supplier: event.supplier,
       orderNumber: event.orderNumber,
-      status: event.status,
+      status: event.status, logistics:event.logistics,
       items: []
     };
     current.items.push(event);
@@ -302,7 +303,7 @@ function stats(events) {
   const reference = today();
   const weekEnd = formatISO(addDays(parseISO(reference), 7));
   return {
-    today: events.filter(event => event.date === reference).length,
+    today: events.filter(event => event.date === reference && event.logistics?.mode !== 'coleta').length,
     upcoming: events.filter(event => event.date > reference && event.date <= weekEnd).length,
     overdue: events.filter(event => event.status === 'atrasado').length,
     undated: events.filter(event => event.status === 'sem-data').length
@@ -310,7 +311,7 @@ function stats(events) {
 }
 
 function calendarChip(group) {
-  const label = `${group.supplier} · ${group.projectCode || group.projectName}`;
+  const label = `${group.logistics?.mode==='coleta'?'Coleta · ':group.status==='reprogramado'?'Reprogramado · ':group.logistics?.mode==='transporte'?'Transporte · ':''}${group.supplier} · ${group.projectCode || group.projectName}`;
   const tone = group.status === 'atrasado' ? ' overdue' : group.status === 'hoje' ? ' today' : '';
   return `<span class="cal-chip${tone}" title="${escapeHtml(label)}">${escapeHtml(label)}${group.items.length > 1 ? ` · ${group.items.length} itens` : ''}</span>`;
 }
@@ -364,7 +365,7 @@ function weekHtml(events) {
       <span class="cal-week-head"><strong>${formatDate(date, { weekday: 'short' })}</strong><span>${formatDate(date, { day: '2-digit', month: '2-digit' })}</span></span>
       <span class="cal-week-list">${groups.length ? groups.map(group => {
         const tone = group.status === 'atrasado' ? ' overdue' : group.status === 'hoje' ? ' today' : '';
-        return `<span class="cal-week-event${tone}"><strong>${escapeHtml(group.supplier)}</strong><span>${escapeHtml(group.projectCode || group.projectName)} · ${group.items.length} item${group.items.length === 1 ? '' : 's'}</span></span>`;
+        return `<span class="cal-week-event${tone}"><strong>${escapeHtml(group.logistics?.mode==='coleta'?'Coleta · '+group.supplier:group.logistics?.mode==='transporte'?'Transporte · '+group.supplier:group.supplier)}</strong><span>${escapeHtml(group.projectCode || group.projectName)} · ${group.items.length} item${group.items.length === 1 ? '' : 's'}</span></span>`;
       }).join('') : '<span class="cal-week-empty">Nenhuma entrega programada</span>'}</span>
     </button>`;
   }).join('')}</div>`;
@@ -421,7 +422,7 @@ function render() {
         <input id="calendarSearch" type="search" placeholder="Buscar fornecedor, obra, pedido ou material" value="${escapeHtml(filters.search)}" />
         <select id="calendarProject"><option value="todos">Todas as obras</option>${projectsList.map(option => `<option value="${escapeHtml(option.id)}" ${filters.project === option.id ? 'selected' : ''}>${escapeHtml(option.label)}</option>`).join('')}</select>
         <select id="calendarSupplier"><option value="todos">Todos os fornecedores</option>${suppliersList.map(supplier => `<option value="${escapeHtml(supplier)}" ${filters.supplier === supplier ? 'selected' : ''}>${escapeHtml(supplier)}</option>`).join('')}</select>
-        <select id="calendarStatus"><option value="todos">Todas as situações</option><option value="atrasado" ${filters.status === 'atrasado' ? 'selected' : ''}>Atrasados</option><option value="hoje" ${filters.status === 'hoje' ? 'selected' : ''}>Entrega hoje</option><option value="proximo" ${filters.status === 'proximo' ? 'selected' : ''}>Programados</option><option value="sem-data" ${filters.status === 'sem-data' ? 'selected' : ''}>Sem data</option></select>
+        <select id="calendarStatus"><option value="todos">Todas as situações</option><option value="atrasado" ${filters.status === 'atrasado' ? 'selected' : ''}>Atrasados</option><option value="hoje" ${filters.status === 'hoje' ? 'selected' : ''}>Entrega hoje</option><option value="proximo" ${filters.status === 'proximo' ? 'selected' : ''}>Programados</option><option value="sem-data" ${filters.status === 'sem-data' ? 'selected' : ''}>Sem data</option>${["coleta","transporte","reprogramado"].map(s=>`<option value="${s}" ${filters.status===s?"selected":""}>${logisticsLabel(s)}</option>`).join("")}</select>
       </section>
 
       <section class="cal-board">

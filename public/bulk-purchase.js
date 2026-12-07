@@ -1,3 +1,4 @@
+import { logisticsInfo, logisticsLabel, logisticsToday, deadlinePatch, logisticsPatch, canLogistics } from './receiving-logistics.js?v=20261207-1';
 import { getApps, getApp, initializeApp } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-app.js';
 import { getAuth } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js';
 import { getDatabase, ref, get, update, push, set } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-database.js';
@@ -221,6 +222,7 @@ function openBulkPurchaseModal(materialIds) {
         updates[`${basePath}/orderNumber`] = data.orderNumber || '';
         updates[`${basePath}/purchaseDate`] = data.purchaseDate;
         updates[`${basePath}/deliveryEta`] = data.deliveryEta;
+        updates[`${basePath}/originalDeliveryEta`] = material.originalDeliveryEta || material.deliveryEta || data.deliveryEta;
         updates[`${basePath}/status`] = deriveStatus(merged);
         updates[`${basePath}/updatedAt`] = merged.updatedAt;
         updates[`${basePath}/updatedBy`] = user.uid;

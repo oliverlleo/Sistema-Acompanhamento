@@ -1,3 +1,4 @@
+import { logisticsInfo, logisticsLabel, logisticsToday, deadlinePatch, logisticsPatch, canLogistics } from './receiving-logistics.js?v=20261207-1';
 export const STAGES = {
   comprar: 0,
   reservar_estoque: 5,
@@ -70,7 +71,7 @@ export function clamp(value, min, max) {
 }
 
 export function isPast(date) {
-  return Boolean(date) && new Date(`${date}T23:59:59`).getTime() < Date.now();
+  return Boolean(date) && date < logisticsToday();
 }
 
 export function allocation(material = {}) {
@@ -189,7 +190,7 @@ export function deriveStatus(material = {}) {
   if (unallocatedQty > 0) return 'comprar';
   if (purchaseQty > 0) {
     if (!purchaseCommitted(material)) return 'comprar';
-    if (received < purchaseQty) return isPast(material.deliveryEta) ? 'compra_atrasada' : 'aguardando_entrega';
+    if (received < purchaseQty) return logisticsInfo(material).overdue ? 'compra_atrasada' : 'aguardando_entrega';
   }
   if (stockQty > 0) return material.paintingRequired ? 'aguarda_pintura' : 'pronto_separar';
   return 'comprar';
@@ -265,7 +266,7 @@ export function summaryForMaterials(materials = {}) {
     if (sourceNeedsDefinition(material)) summary.definirOrigem += 1;
     else if (purchaseNeedsAction(material)) summary.comprar += 1;
     if (alloc.purchaseQty > 0 && purchaseCommitted(material) && received < alloc.purchaseQty) {
-      if (isPast(material.deliveryEta)) summary.comprasAtrasadas += 1;
+      if (logisticsInfo(material).overdue) summary.comprasAtrasadas += 1;
       else summary.aguardandoEntrega += 1;
     }
 
