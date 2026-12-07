@@ -981,7 +981,7 @@ function purchaseSortValue(material, key) {
     case 'origem': return allocation.source === 'misto' ? 'Compra + estoque' : allocation.source === 'compra' ? 'Compra' : allocation.source === 'estoque' ? 'Estoque' : 'Definir depois';
     case 'quantidade': return allocation.purchaseQty;
     case 'etapa': return statusMeta(material.status || deriveMaterialStatus(material)).label;
-    case 'previsao': return material.deliveryEta || '';
+    case 'previsao': return logisticsInfo(material).date || '';
     case 'proxima': return 'Registrar compra';
     case 'acoes': return 'Editar';
     default: return '';
@@ -1319,9 +1319,11 @@ function openMaterialModal(materialId = '', projectId = state.currentProjectId) 
     }
     const id = materialId || push(ref(db, `materials/${projectId}`)).key;
     if (entries.deliveryEta !== undefined && entries.deliveryEta !== (material.deliveryEta || '') && !['gerente','compras'].includes(state.profile?.role)) { setBusy(button,false); toast('Somente Compras e Gerente podem alterar o prazo do fornecedor.','error'); return; }
-    const deadline = entries.deliveryEta !== undefined ? deadlinePatch(material, entries.deliveryEta, state.user.uid, push(ref(db, `materials/${projectId}/${id}/deliveryEtaHistory`)).key) : {};
+    const latestMaterial = materialId ? (await get(ref(db, `materials/${projectId}/${id}`))).val() : material;
+    if (materialId && !latestMaterial) { setBusy(button,false); toast('Material não encontrado.','error'); return; }
+    const deadline = entries.deliveryEta !== undefined ? deadlinePatch(latestMaterial || material, entries.deliveryEta, state.user.uid, push(ref(db, `materials/${projectId}/${id}/deliveryEtaHistory`)).key) : {};
     const payload = {
-      ...material, ...entries, ...deadline, id, projectId,
+      ...material, ...latestMaterial, ...entries, ...deadline, id, projectId,
       createdAt: material.createdAt || now(), createdBy: material.createdBy || state.user.uid,
       updatedAt: now(), updatedBy: state.user.uid
     };
@@ -1454,7 +1456,9 @@ function openQuickActionModal(material, action, projectId = state.currentProject
     }
     if (action === 'purchase') {
       if (!['gerente','compras'].includes(state.profile?.role)) { setBusy(button,false); toast('Somente Compras e Gerente podem registrar o prazo.','error'); return; }
-      Object.assign(data, deadlinePatch(material, data.deliveryEta, state.user.uid, push(ref(db, `materials/${projectId}/${material.id}/deliveryEtaHistory`)).key));
+      const latest = (await get(ref(db, `materials/${projectId}/${material.id}`))).val();
+      if (!latest) { setBusy(button,false); toast('Material não encontrado.','error'); return; }
+      Object.assign(data, deadlinePatch(latest, data.deliveryEta, state.user.uid, push(ref(db, `materials/${projectId}/${material.id}/deliveryEtaHistory`)).key));
     }
     const payload = { ...material, ...data, updatedAt: now(), updatedBy: state.user.uid };
     payload.status = deriveMaterialStatus(payload);

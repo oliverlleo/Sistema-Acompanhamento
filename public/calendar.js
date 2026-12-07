@@ -26,7 +26,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const initialCalendarRoute = location.hash.replace(/^#/, '') === 'calendario';
-const today = () => formatISO(new Date());
+const today = () => logisticsToday();
 
 let projects = {};
 let materialsByProject = {};
@@ -304,9 +304,9 @@ function stats(events) {
   const weekEnd = formatISO(addDays(parseISO(reference), 7));
   return {
     today: events.filter(event => event.date === reference && event.logistics?.mode !== 'coleta').length,
-    upcoming: events.filter(event => event.date > reference && event.date <= weekEnd).length,
+    upcoming: events.filter(event => event.date > reference && event.date <= weekEnd && event.logistics?.mode!=='coleta').length,
     overdue: events.filter(event => event.status === 'atrasado').length,
-    undated: events.filter(event => event.status === 'sem-data').length
+    undated: events.filter(event => !event.date).length
   };
 }
 

@@ -18,7 +18,7 @@
       "$projectId": {
         "$materialId": {
           ".write": "auth != null && root.child('users').child(auth.uid).child('active').val() === true && root.child('users').child(auth.uid).child('role').val() !== 'supervisor' && (newData.exists() || root.child('users').child(auth.uid).child('role').val() === 'gerente')",
-          ".validate": "!newData.exists() || (newData.child('id').val() === $materialId && newData.child('projectId').val() === $projectId && newData.hasChildren(['description', 'qtyRequired', 'unit', 'source', 'status']))",
+          ".validate": "!newData.exists() || (newData.child('id').val() === $materialId && newData.child('projectId').val() === $projectId && newData.hasChildren(['description', 'qtyRequired', 'unit', 'source', 'status'])) && (!data.child('originalDeliveryEta').exists() || data.child('originalDeliveryEta').val() === '' || newData.child('originalDeliveryEta').val() === data.child('originalDeliveryEta').val()) && (!data.child('deliveryEtaHistory').exists() || newData.child('deliveryEtaHistory').exists())",
           "originalDeliveryEta": {
             ".validate": "newData.isString() && (!data.exists() || data.val() === newData.val() || data.val() === '')"
           },
@@ -27,7 +27,7 @@
           },
           "deliveryEtaHistory": {
             "$eventId": {
-              ".validate": "newData.hasChildren(['type','previousDate','newDate','reason','createdAt','userId','missed']) && newData.child('createdAt').isNumber() && newData.child('missed').isBoolean() && ((!data.exists() && newData.child('userId').val() === auth.uid) || (data.exists() && newData.val() === data.val()))"
+              ".validate": "newData.hasChildren(['type','previousDate','newDate','reason','createdAt','userId','missed']) && newData.child('createdAt').isNumber() && newData.child('missed').isBoolean() && ((!data.exists() && newData.child('userId').val() === auth.uid && (((root.child('users').child(auth.uid).child('role').val() === 'gerente' || root.child('users').child(auth.uid).child('role').val() === 'compras') && (newData.child('type').val() === 'reprogramar' || newData.child('type').val() === 'cobranca')) || (((root.child('users').child(auth.uid).child('role').val() === 'gerente' || root.child('users').child(auth.uid).child('role').val() === 'compras') || root.child('users').child(auth.uid).child('role').val() === 'almoxarifado') && (newData.child('type').val() === 'coleta' || newData.child('type').val() === 'transporte')))) || (data.exists() && newData.child('type').val() === data.child('type').val() && newData.child('previousDate').val() === data.child('previousDate').val() && newData.child('newDate').val() === data.child('newDate').val() && newData.child('reason').val() === data.child('reason').val() && newData.child('createdAt').val() === data.child('createdAt').val() && newData.child('userId').val() === data.child('userId').val() && newData.child('missed').val() === data.child('missed').val() && newData.child('responsible').val() === data.child('responsible').val() && newData.child('userName').val() === data.child('userName').val() && newData.child('previousDeliveryEta').val() === data.child('previousDeliveryEta').val()))"
             }
           }
         }

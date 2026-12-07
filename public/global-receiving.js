@@ -68,10 +68,7 @@ function formatDate(value) {
 
 function todayISO() {
   const date = new Date();
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+  return logisticsToday(date);
 }
 
 function deliveryStatus(date) {
@@ -272,6 +269,7 @@ function render() {
   if (!view) return;
 
   const allRows = pendingRows();
+  const activeKeys=new Set(allRows.map(r=>r.projectId+':'+r.materialId));for(const key of selected)if(!activeKeys.has(key))selected.delete(key);
   const rows = filteredRows(allRows);
   const suppliers = supplierOptions(allRows);
   const works = projectOptions(allRows);
@@ -292,7 +290,7 @@ function render() {
       <article class="gr-kpi" data-gr-filter="reprogramado" tabindex="0" role="button"><span>Reprogramados</span><strong>${allRows.filter(r=>r.status==='reprogramado').length}</strong><small>novo prazo vigente</small></article>
       <article class="gr-kpi" data-gr-filter="coleta" tabindex="0" role="button"><span>Aguardando coleta</span><strong>${allRows.filter(r=>r.logistics.mode==='coleta'&&!r.logistics.overdue).length}</strong><small>inclui coleta a programar</small></article>
       <article class="gr-kpi" data-gr-filter="transporte" tabindex="0" role="button"><span>Em transporte</span><strong>${allRows.filter(r=>r.status==='transporte').length}</strong><small>em trânsito</small></article>
-      <article class="gr-kpi"><span>Hoje / sem data</span><strong>${today} / ${noDate}</strong><small>entregas de hoje e sem previsão</small></article>
+      <article class="gr-kpi" data-gr-filter="hoje" tabindex="0" role="button"><span>Entrega hoje</span><strong>${today}</strong><small>previsão de chegada hoje</small></article><article class="gr-kpi" data-gr-filter="sem-data" tabindex="0" role="button"><span>Sem previsão</span><strong>${noDate}</strong><small>sem data de chegada</small></article>
     </section>
     <section class="gr-filters">
       <input id="globalReceivingSearch" type="search" autocomplete="off" placeholder="Buscar obra, material, fornecedor ou pedido" value="${escapeHtml(filters.search)}" />
@@ -300,7 +298,7 @@ function render() {
       <select id="globalReceivingProject"><option value="todos">Todas as obras</option>${works.map(([id, label]) => `<option value="${escapeHtml(id)}" ${filters.project === id ? 'selected' : ''}>${escapeHtml(label)}</option>`).join('')}</select>
       <select id="globalReceivingStatus"><option value="todos">Todas as situações</option>${["ativos","atrasado","reprogramado","coleta","coleta-sem-data","coleta-atrasada","transporte","transporte-atrasado","hoje","programado","sem-data"].map(s=>`<option value="${s}" ${filters.status===s?"selected":""}>${s==="ativos"?"Atrasos ativos":logisticsLabel(s)}</option>`).join("")}</select>
     </section>
-    <section class="gr-logistics-toolbar"><label><input type="checkbox" id="grHistory" ${filters.history?"checked":""}/> Possui histórico de atraso</label>${["gerente","compras","almoxarifado"].includes(profileRole)?`<button type="button" class="btn btn-ghost btn-sm" id="grSelectVisible">Selecionar resultados visíveis</button><button type="button" class="btn btn-ghost btn-sm" id="grClearSelected">Limpar seleção</button><button type="button" class="btn btn-primary btn-sm" id="grBatch" ${selected.size?"":"disabled"}>Atualizar selecionados (${selected.size})</button>`:""}</section>
+    <section class="gr-logistics-toolbar"><label><input type="checkbox" id="grHistory" ${filters.history?"checked":""}/> Possui histórico de atraso</label>${["gerente","compras","almoxarifado"].includes(profileRole)?`<button type="button" class="btn btn-ghost btn-sm" id="grSelectVisible">Selecionar resultados visíveis</button><button type="button" class="btn btn-ghost btn-sm" id="grSelectOrder">Selecionar mesmo pedido</button><button type="button" class="btn btn-ghost btn-sm" id="grClearSelected">Limpar seleção</button><button type="button" class="btn btn-primary btn-sm" id="grBatch" ${selected.size?"":"disabled"}>Atualizar selecionados (${selected.size})</button>`:""}</section>
     <section class="gr-table-card">
       <header class="gr-table-head"><h3>Fila de recebimentos</h3><span>${rows.length} de ${allRows.length} item${allRows.length === 1 ? '' : 's'}</span></header>
       ${rows.length ? `<div class="gr-table-wrap"><table class="gr-table"><thead><tr><th>Obra</th><th>Material</th><th>Fornecedor / pedido</th><th>Quantidade recebida</th><th>Previsão</th><th>Situação</th><th>Ação</th></tr></thead><tbody>${rows.map(renderRow).join('')}</tbody></table></div>` : '<div class="gr-empty"><strong>Nenhum recebimento encontrado</strong>Ajuste os filtros ou registre novas compras com previsão de entrega.</div>'}
@@ -318,9 +316,10 @@ function queueRender() {
 
 function bindControls(root) {
   $('#grHistory',root)?.addEventListener('change', e=>{filters.history=e.target.checked;queueRender()});
-  $('[data-gr-filter]',root).forEach(el=>{const act=()=>{filters.status=filters.status===el.dataset.grFilter?'todos':el.dataset.grFilter;queueRender()};el.addEventListener('click',act);el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();act()}})});
-  $('[data-logistics-select]',root).forEach(el=>el.addEventListener('change',()=>{if(el.checked)selected.add(el.dataset.logisticsSelect);else selected.delete(el.dataset.logisticsSelect);const b=$('#grBatch',root);if(b){b.disabled=!selected.size;b.textContent='Atualizar selecionados ('+selected.size+')'}}));
-  $('#grSelectVisible',root)?.addEventListener('click',()=>{$('tr:not([hidden]) [data-logistics-select]',root).forEach(e=>selected.add(e.dataset.logisticsSelect));queueRender()});
+  $$('[data-gr-filter]',root).forEach(el=>{const act=()=>{filters.status=filters.status===el.dataset.grFilter?'todos':el.dataset.grFilter;queueRender()};el.addEventListener('click',act);el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();act()}})});
+  $$('[data-logistics-select]',root).forEach(el=>el.addEventListener('change',()=>{if(el.checked)selected.add(el.dataset.logisticsSelect);else selected.delete(el.dataset.logisticsSelect);const b=$('#grBatch',root);if(b){b.disabled=!selected.size;b.textContent='Atualizar selecionados ('+selected.size+')'}}));
+  $('#grSelectVisible',root)?.addEventListener('click',()=>{$$('tr:not([hidden]) [data-logistics-select]',root).forEach(e=>selected.add(e.dataset.logisticsSelect));queueRender()});
+  $('#grSelectOrder',root)?.addEventListener('click',()=>{if(selected.size!==1){toast('Selecione um material do pedido primeiro.','error');return}const first=pendingRows().find(r=>selected.has(r.projectId+':'+r.materialId));if(!first?.material.orderNumber){toast('O material não possui número de pedido.','error');return}pendingRows().filter(r=>r.supplier===first.supplier&&r.material.orderNumber===first.material.orderNumber).forEach(r=>selected.add(r.projectId+':'+r.materialId));queueRender()});
   $('#grClearSelected',root)?.addEventListener('click',()=>{selected.clear();queueRender()});
   $('#grBatch',root)?.addEventListener('click',()=>openLogistics([...selected]));
   $('#globalReceivingSearch', root)?.addEventListener('input', event => {
@@ -350,7 +349,7 @@ function bindControls(root) {
     const projectId = button.dataset.globalReceive.slice(0, separator);
     const materialId = button.dataset.globalReceive.slice(separator + 1);
     const material = materialsByProject[projectId]?.[materialId];
-    if (!material) return;
+    if (!material || profileRole==='supervisor') return;
     if (directToPainting(material)) openDirectModal(projectId, materialId, material);
     else openReceiveModal(projectId, materialId, material);
   }));
@@ -398,7 +397,7 @@ function openLogistics(keys){
   if(saving||!form.reportValidity())return;
   const data=Object.fromEntries(new FormData(form).entries());const user=auth.currentUser;
   if(!user||!canLogistics(profileRole,data.action)||data.action==='historico')return;
-  saving=true;button.disabled=true;button.textContent='Salvando…';$('[data-global-receive-close]',root).forEach(b=>b.disabled=true);
+  saving=true;button.disabled=true;button.textContent='Salvando…';$$('[data-global-receive-close]',root).forEach(b=>b.disabled=true);
   const successful=[],failed=[],projectsChanged=new Set();
   for(const row of items){
    try{
@@ -603,7 +602,7 @@ function activate() {
   if (active) queueRender();
   else {
     setTopbarMode(false);
-    closeModal();
+    if ($('#modalRoot [data-global-receive-backdrop]') && !$('#grLogisticsForm')) closeModal();
   }
 }
 
